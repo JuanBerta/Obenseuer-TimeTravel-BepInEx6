@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.2.0")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.2.1")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
@@ -41,6 +41,8 @@ namespace TimeTravelMod
 
 			Harmony harmony = new Harmony("JuanBerta.Obenseuer.TimeTravel");
 			harmony.PatchAll();
+			MethodInfo pauseKey = AccessTools.Method(typeof(InputManager), "GetKeyDown", new[] { typeof(string) });
+			if (pauseKey != null) harmony.Patch(pauseKey, postfix: new HarmonyMethod(typeof(TimeTravelPlugin), nameof(PauseKeyGuard)));
 			ModLogger = Logger;
 			Logger.LogInfo("Time Travel loaded (wake-up-hour sleep selection, ESC to cancel; tiredness bypass " + (RequireTiredness.Value ? "disabled" : "enabled") + ").");
 		}
@@ -52,18 +54,6 @@ namespace TimeTravelMod
 				OpenSleepSelection();
 			}
 
-			// ESC closes the sleep-time selection UI before any sleep starts.
-			if (UiSleepArmed && Input.GetKeyDown(KeyCode.Escape))
-			{
-				WaitingUI ui = WaitingUI.instance;
-				if (ui != null && ui.waitingUIisVisible)
-				{
-					UiSleepArmed = false;
-					ui.CloseTimeSetUI();
-					Logger.LogInfo("Time Travel: sleep selection cancelled by ESC.");
-				}
-			}
-
 			// Session housekeeping for the custom waiting path.
 			if (TravelActive)
 			{
@@ -71,19 +61,6 @@ namespace TimeTravelMod
 				if (wc == null)
 				{
 					TravelActive = false;
-					return;
-				}
-
-				// Manual cancel: ESC re-arms the vanilla wake-up path. The mod no
-				// longer suppresses anything; if the vanilla cancel does not exist
-				// for sleeping, the alarm clock still wakes the player on time.
-				if (Input.GetKeyDown(KeyCode.Escape) && Time.unscaledTime - travelStartTime > 0.5f)
-				{
-					wc.alarmEnabled = false;
-					Traverse.Create(wc).Field("currentSleepSetTime").SetValue(0);
-					wc.Wakeup(false);
-					TravelActive = false;
-					Logger.LogInfo("Time Travel: sleep cancelled by ESC.");
 					return;
 				}
 
@@ -105,6 +82,42 @@ namespace TimeTravelMod
 					wc.Wakeup(true);
 				}
 			}
+		}
+
+		private static int swallowedFrame = -1;
+
+		/// <summary>
+		/// ESC (the game's pause key) cancels the sleep selection or the sleep instead of opening the pause menu.
+		/// Every read of the key that frame gets the same answer, so the game's other checks can't pause it too.
+		/// </summary>
+		private static void PauseKeyGuard(string key, ref bool __result)
+		{
+			if (key != "Pause Menu" || !__result) return;
+			WaitingUI ui = WaitingUI.instance;
+			if (UiSleepArmed && ui != null && ui.waitingUIisVisible)
+			{
+				UiSleepArmed = false;
+				ui.CloseTimeSetUI();
+				ModLogger.LogInfo("Time Travel: sleep selection cancelled by ESC.");
+				swallowedFrame = Time.frameCount;
+			}
+			else if (TravelActive && Time.unscaledTime - travelStartTime > 0.5f)
+			{
+				// Manual cancel: re-arms the vanilla wake-up path. If the vanilla cancel does not exist
+				// for sleeping, the alarm clock still wakes the player on time.
+				WaitingController wc = WaitingController.instance;
+				if (wc != null)
+				{
+					wc.alarmEnabled = false;
+					Traverse.Create(wc).Field("currentSleepSetTime").SetValue(0);
+					wc.Wakeup(false);
+				}
+				TravelActive = false;
+				ModLogger.LogInfo("Time Travel: sleep cancelled by ESC.");
+				swallowedFrame = Time.frameCount;
+			}
+			else if (swallowedFrame != Time.frameCount) return;
+			__result = false;
 		}
 
 		private void OpenSleepSelection()

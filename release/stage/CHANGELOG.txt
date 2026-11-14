@@ -1,0 +1,7 @@
+1.2.1
+- ESC cancels the sleep-time selection or a running sleep without opening the pause menu.
+1.2.0
+- Sleep selects the wake-up hour: the label reads "Wake up at HH:MM".
+- ESC cancels the sleep or the selection.
+1.1.0
+- Alarm-clock style sleep-time selection: F10 opens the game's own hours screen.
