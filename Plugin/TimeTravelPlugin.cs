@@ -10,12 +10,13 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.2.1")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.3.1")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
 		internal static ConfigEntry<bool> CanBeArrested;
 		internal static ConfigEntry<bool> RequireTiredness;
+		internal static ConfigEntry<bool> ShowerWhileSleeping;
 
 		// True only while the mod-driven custom waiting session is running
 		// (between the StartSleep invocation and the vanilla wake-up that clears
@@ -38,6 +39,8 @@ namespace TimeTravelMod
 			StartTravelKey = Config.Bind("General", "StartTravelKey", new KeyboardShortcut(KeyCode.F10), "Open the vanilla sleep-time selection UI (like the alarm clock) to choose the hour you want to wake up at.");
 			CanBeArrested = Config.Bind("General", "CanBeArrested", true, "Whether skipping time can trigger the vanilla arrest check like a normal sleep.");
 			RequireTiredness = Config.Bind("General", "RequireTiredness", false, "If true, time travel only works when the player is tired enough to sleep (vanilla restriction).");
+
+			ShowerWhileSleeping = Config.Bind("General", "ShowerWhileSleeping", true, "If you sleep with Time Travel while standing under a running shower, you get the cleanliness it would give for the whole time you sleep (the game only counts one second at a time, so skipped time gave nothing).");
 
 			Harmony harmony = new Harmony("JuanBerta.Obenseuer.TimeTravel");
 			harmony.PatchAll();
@@ -162,6 +165,89 @@ namespace TimeTravelMod
 				ui.ChangeSleepTimeAndSlider(8f * 3600f);
 			}
 			Logger.LogInfo("Time Travel: sleep-time selection opened.");
+		}
+	}
+
+	// The shower (SaunaCooling) adds cleanliness once per in-game second while the player stands in it. While a
+	// Time Travel sleep skips hours, those seconds pass in big jumps, so almost nothing was added. Hygiene is
+	// updated with the number of seconds that passed: while sleeping under a running shower we add what the
+	// shower gives per minute for all of them. The water the shower uses is already counted by the game.
+	[HarmonyPatch(typeof(PlayerStatsHygiene), "UpdateStats")]
+	internal static class ShowerWhileSleepingPatch
+	{
+		private static SaunaCooling[] spots = new SaunaCooling[0];
+		private static float nextScan;
+		private static float checkedSession = -1f;
+		private static SaunaCooling anchor;     // the shower the player was standing in when the sleep began
+		private static bool logged;
+
+		// While the player stands in a running shower, SaunaCooling.OnTriggerStay runs every physics step. Remember
+		// the last one: it tells us which shower the player fell asleep in, with no guessing from positions.
+		internal static SaunaCooling lastStay;
+		internal static float lastStayTime = -100f;
+
+		internal static void Postfix(PlayerStatsHygiene __instance, int sec)
+		{
+			try
+			{
+				if (!TimeTravelPlugin.ShowerWhileSleeping.Value || !TimeTravelPlugin.TravelActive) return;
+				if (WaitingController.instance == null || !WaitingController.instance.IsSleeping || sec <= 0) return;
+
+				if (checkedSession != TimeTravelPlugin.travelStartTime)
+				{
+					checkedSession = TimeTravelPlugin.travelStartTime;
+					logged = false;
+					anchor = (lastStay != null && Time.time - lastStayTime < 3f) ? lastStay : null;
+				}
+
+				SaunaCooling shower = null;
+				if (anchor != null && anchor.On && anchor.enabled && anchor.gameObject.activeInHierarchy) shower = anchor;
+				if (shower == null) shower = FindByPosition();
+				if (shower == null)
+				{
+					if (!logged) { logged = true; TimeTravelPlugin.ModLogger.LogInfo("Shower while sleeping: no running shower found" + (anchor != null ? " (the one you were in is off or out of water)" : "") + "."); }
+					return;
+				}
+				if (!logged) { logged = true; TimeTravelPlugin.ModLogger.LogInfo("Shower while sleeping: adding " + shower.ImproveHygienePerMinute + " cleanliness per minute."); }
+				__instance.UpdateValues(shower.ImproveHygienePerMinute / 60f * sec);
+			}
+			catch (Exception e) { TimeTravelPlugin.ModLogger.LogWarning("Shower while sleeping: " + e.Message); }
+		}
+
+		// Fallback: a running shower whose trigger area contains the player.
+		private static SaunaCooling FindByPosition()
+		{
+			if (Time.unscaledTime >= nextScan)
+			{
+				nextScan = Time.unscaledTime + 2f;
+				spots = UnityEngine.Object.FindObjectsByType<SaunaCooling>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+			}
+			GameObject player = GameObject.FindWithTag("Player");
+			if (player == null) return null;
+			Vector3 pos = player.transform.position;
+			foreach (SaunaCooling s in spots)
+			{
+				if (s == null || !s.On || !s.enabled || !s.gameObject.activeInHierarchy) continue;
+				foreach (Collider c in s.GetComponentsInChildren<Collider>())
+				{
+					if (c == null || !c.isTrigger || !c.enabled) continue;
+					try { if ((c.ClosestPoint(pos) - pos).sqrMagnitude < 0.0025f) return s; } catch (Exception) { }
+				}
+			}
+			return null;
+		}
+	}
+
+	[HarmonyPatch(typeof(SaunaCooling), "OnTriggerStay")]
+	internal static class ShowerStayPatch
+	{
+		internal static void Postfix(SaunaCooling __instance, Collider other)
+		{
+			if (__instance.On && other.CompareTag("Player"))
+			{
+				ShowerWhileSleepingPatch.lastStay = __instance;
+				ShowerWhileSleepingPatch.lastStayTime = Time.time;   // game time: it stands still while the sleep menu is open
+			}
 		}
 	}
 

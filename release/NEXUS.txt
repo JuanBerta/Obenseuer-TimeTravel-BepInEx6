@@ -2,9 +2,11 @@
 Skip forward in game time like an alarm clock: pick the hour you want to wake up at, with the game's own sleep rules.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-TimeTravel-BepInEx6-v1.2.1.rar : Time Travel 1.2.1 for BepInEx 6. Extract into the Obenseuer folder.
+Obenseuer-TimeTravel-BepInEx6-v1.3.0.rar : Time Travel 1.3.0 for BepInEx 6. Extract into the Obenseuer folder.
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
+1.3.0
+- New: if you sleep with Time Travel while standing under a running shower, you now get the cleanliness it gives for the whole time you sleep (before, skipped time gave almost nothing). The shower still needs water; when the tank runs out the cleaning stops. Switch: ShowerWhileSleeping in the config.
 1.2.1
 - ESC cancels the sleep-time selection or a running sleep without opening the pause menu.
 1.2.0
@@ -21,6 +23,7 @@ Obenseuer-TimeTravel-BepInEx6-v1.2.1.rar : Time Travel 1.2.1 for BepInEx 6. Extr
 [list]
 [*][b]F10[/b] opens the game's own sleep-time screen. Pick the hour you want to wake up at; the label reads "Wake up at HH:MM".
 [*][b]ESC[/b] wakes you up immediately, or closes the selection before the sleep starts. It does not open the pause menu while time is being skipped.
+[*][b]Showers work while you sleep[/b]: sleep under a running shower and you get the cleanliness for the whole time.
 [*]Uses the game's own sleep pipeline: sleep events, mental health, time acceleration and the arrest check still apply.
 [*][b]No tiredness needed[/b] by default. Turn RequireTiredness on to keep the game's "too tired / not tired enough" rule.
 [/list]
@@ -35,7 +38,7 @@ Obenseuer-TimeTravel-BepInEx6-v1.2.1.rar : Time Travel 1.2.1 for BepInEx 6. Extr
 [size=4][b]Configuration[/b][/size]
 [code]BepInEx\config\JuanBerta.Obenseuer.TimeTravel.cfg[/code]
 [list]
-[*][b]General[/b]: StartTravelKey (F10), CanBeArrested, RequireTiredness
+[*][b]General[/b]: StartTravelKey (F10), CanBeArrested, RequireTiredness, ShowerWhileSleeping
 [/list]
 
 [url=https://github.com/JuanBerta/Obenseuer-TimeTravel-BepInEx6]Source[/url]

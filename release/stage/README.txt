@@ -1,4 +1,4 @@
-Obenseuer Time Travel 1.2.1 (BepInEx 6 edition)
+Obenseuer Time Travel 1.3.0 (BepInEx 6 edition)
 ===============================================
 
 Skip forward in game time exactly like an alarm clock, using the game's own sleep, pass-out and
@@ -21,5 +21,6 @@ Config
 ------
 BepInEx\config\JuanBerta.Obenseuer.TimeTravel.cfg
 - StartTravelKey (F10): opens the sleep-time screen.
+- ShowerWhileSleeping (on): sleeping under a running shower washes you for the whole sleep.
 - CanBeArrested (true): allow the arrest check during the skip.
 - RequireTiredness (false): when true, only skip time while you are tired enough to sleep.
