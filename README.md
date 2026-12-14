@@ -10,6 +10,7 @@ BepInEx 6 mod for **Obenseuer** that lets you skip forward in game time **exactl
 ## Features
 
 - Press **F10** to open the vanilla sleep-time selection UI (the same one the alarm clock item uses) and pick the exact hour you want to wake up at - the slider shows "Wake up at HH:MM" instead of a sleep duration.
+- In that picker, **A / D** (or ←/→) change the wake-up time and **W / S** (or ↑/↓) switch between hours and minutes; the selected part is highlighted. Hold A or D to scroll. Minutes move in steps of 5 (setting `MinuteStep`).
 - Press **ESC** while the sleep is running to wake up immediately (it also closes the selection UI before confirming).
 - Fully reuses the vanilla sleep pipeline: `WaitingController` (`Type.Sleeping`), `TimeOfDayAzure` time acceleration, mental health drain, **sleep events** (`SleepEventController.CalculateEvent`), and the **arrest check** (`Crime.CheckCrimesForArrest`).
 - By default the tiredness requirement is bypassed so you can skip time anywhere; flip `RequireTiredness` to keep the vanilla "too tired / not tired enough" restriction.

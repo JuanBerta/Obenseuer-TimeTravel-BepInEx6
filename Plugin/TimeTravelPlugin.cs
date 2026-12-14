@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.3.1")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.4.0")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
@@ -31,6 +31,12 @@ namespace TimeTravelMod
 		// used outside a mod-opened session keep the vanilla tiredness gate.
 		internal static bool UiSleepArmed;
 
+		// Keyboard selection in the wake-up time picker: W/S choose hours or minutes, A/D change it (hold to repeat).
+		internal static bool EditMinutes;
+		internal static ConfigEntry<int> MinuteStep;
+		private static float holdNext;
+		private static int holdDir;
+
 		// Static alias so nested patch classes can log (BaseUnityPlugin.Logger is protected).
 		internal static ManualLogSource ModLogger;
 
@@ -40,6 +46,7 @@ namespace TimeTravelMod
 			CanBeArrested = Config.Bind("General", "CanBeArrested", true, "Whether skipping time can trigger the vanilla arrest check like a normal sleep.");
 			RequireTiredness = Config.Bind("General", "RequireTiredness", false, "If true, time travel only works when the player is tired enough to sleep (vanilla restriction).");
 
+			MinuteStep = Config.Bind("Selection", "MinuteStep", 5, new ConfigDescription("Minutes added or removed by one A/D press while the minutes are selected.", new AcceptableValueRange<int>(1, 30)));
 			ShowerWhileSleeping = Config.Bind("General", "ShowerWhileSleeping", true, "If you sleep with Time Travel while standing under a running shower, you get the cleanliness it would give for the whole time you sleep (the game only counts one second at a time, so skipped time gave nothing).");
 
 			Harmony harmony = new Harmony("JuanBerta.Obenseuer.TimeTravel");
@@ -56,6 +63,8 @@ namespace TimeTravelMod
 			{
 				OpenSleepSelection();
 			}
+
+			PickerKeys();
 
 			// Session housekeeping for the custom waiting path.
 			if (TravelActive)
@@ -85,6 +94,42 @@ namespace TimeTravelMod
 					wc.Wakeup(true);
 				}
 			}
+		}
+
+		private static void PickerKeys()
+		{
+			WaitingUI ui = WaitingUI.instance;
+			if (!UiSleepArmed || ui == null || !ui.waitingUIisVisible) { holdDir = 0; return; }
+			if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow))
+			{
+				EditMinutes = !EditMinutes; Refresh(ui);
+			}
+			int dir = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) ? 1 : (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) ? -1 : 0;
+			if (dir == 0) { holdDir = 0; return; }
+			float now = Time.unscaledTime;
+			if (dir != holdDir) { holdDir = dir; holdNext = now + 0.35f; Step(ui, dir); }
+			else if (now >= holdNext) { holdNext = now + 0.07f; Step(ui, dir); }
+		}
+
+		private static void Step(WaitingUI ui, int dir)
+		{
+			try
+			{
+				var slider = Traverse.Create(ui).Field("setAlarmSlider").GetValue<UnityEngine.UI.Slider>();
+				if (slider == null) return;
+				float dur = slider.value + dir * (EditMinutes ? MinuteStep.Value * 60f : 3600f);
+				// wrap around the day: the picker always means "the next time the clock shows this"
+				while (dur < 600f) dur += 86400f;
+				while (dur > 86400f) dur -= 86400f;
+				if (dur < 600f) dur = 600f;
+				ui.ChangeSleepTimeAndSlider(dur);
+			}
+			catch (Exception e) { ModLogger.LogWarning("Time Travel: picker step failed: " + e.Message); }
+		}
+
+		private static void Refresh(WaitingUI ui)
+		{
+			try { var slider = Traverse.Create(ui).Field("setAlarmSlider").GetValue<UnityEngine.UI.Slider>(); if (slider != null) ui.ChangeSleepTimeAndSlider(slider.value); } catch (Exception) { }
 		}
 
 		private static int swallowedFrame = -1;
@@ -164,6 +209,7 @@ namespace TimeTravelMod
 				// Default: wake up 8 hours from now (fine-tune with the slider).
 				ui.ChangeSleepTimeAndSlider(8f * 3600f);
 			}
+			EditMinutes = false; holdDir = 0;
 			Logger.LogInfo("Time Travel: sleep-time selection opened.");
 		}
 	}
@@ -328,7 +374,14 @@ namespace TimeTravelMod
 			{
 				text = "Wake up in " + daysAhead + " days at ";
 			}
-			text += hour.ToString("00") + ":" + minute.ToString("00");
+			if (TimeTravelPlugin.UiSleepArmed && !TimeTravelPlugin.TravelActive)
+			{
+				// show which part A/D changes
+				string hh = hour.ToString("00"), mm = minute.ToString("00");
+				if (TimeTravelPlugin.EditMinutes) mm = "<u><color=#ffd24d>" + mm + "</color></u>"; else hh = "<u><color=#ffd24d>" + hh + "</color></u>";
+				text += hh + ":" + mm + "\n<size=60%>A/D: change " + (TimeTravelPlugin.EditMinutes ? "minutes" : "hours") + " · W/S: " + (TimeTravelPlugin.EditMinutes ? "hours" : "minutes") + "</size>";
+			}
+			else text += hour.ToString("00") + ":" + minute.ToString("00");
 			object label = Traverse.Create(__instance).Field("sleptTimeText").GetValue();
 			if (label != null)
 			{
