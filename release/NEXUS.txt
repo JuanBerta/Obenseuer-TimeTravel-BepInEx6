@@ -2,7 +2,7 @@
 Skip forward in game time like an alarm clock: pick the hour you want to wake up at, with the game's own sleep rules.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-TimeTravel-BepInEx6-v1.4.0.rar : Time Travel 1.4.0 for BepInEx 6. Extract into the Obenseuer folder.
+Obenseuer-TimeTravel-BepInEx6-v1.5.0.rar : Time Travel 1.5.0 for BepInEx 6. Extract into the Obenseuer folder.
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
 1.5.0
@@ -30,6 +30,7 @@ Obenseuer-TimeTravel-BepInEx6-v1.4.0.rar : Time Travel 1.4.0 for BepInEx 6. Extr
 [*][b]Showers work while you sleep[/b]: sleep under a running shower and you get the cleanliness for the whole time.
 [*]Uses the game's own sleep pipeline: sleep events, mental health, time acceleration and the arrest check still apply.
 [*][b]No tiredness needed[/b] by default. Turn RequireTiredness on to keep the game's "too tired / not tired enough" rule.
+[*]Addictions also wear off while you sleep, at the same rate as when awake (cravings do not build up). Switch: RecoverAddictionsWhileSleeping in the config.
 [/list]
 
 [size=4][b]Installation[/b][/size]
