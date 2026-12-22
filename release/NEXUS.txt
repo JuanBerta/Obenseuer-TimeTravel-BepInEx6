@@ -5,6 +5,8 @@ Skip forward in game time like an alarm clock: pick the hour you want to wake up
 Obenseuer-TimeTravel-BepInEx6-v1.4.0.rar : Time Travel 1.4.0 for BepInEx 6. Extract into the Obenseuer folder.
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
+1.5.0
+- Addictions now wear off while you sleep (Time Travel or a bed), at the same rate as when awake; cravings still do not build up. Switch: RecoverAddictionsWhileSleeping in the config.
 1.4.0
 - In the wake-up picker, A / D (or arrows) change the wake-up time and W / S switch between hours and minutes (highlighted). Hold A or D to scroll. Minutes move in steps of 5 (new setting MinuteStep).
 1.3.0

@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.4.0")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.5.0")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
@@ -34,6 +34,7 @@ namespace TimeTravelMod
 		// Keyboard selection in the wake-up time picker: W/S choose hours or minutes, A/D change it (hold to repeat).
 		internal static bool EditMinutes;
 		internal static ConfigEntry<int> MinuteStep;
+		internal static ConfigEntry<bool> RecoverAddictions;
 		private static float holdNext;
 		private static int holdDir;
 
@@ -48,6 +49,8 @@ namespace TimeTravelMod
 
 			MinuteStep = Config.Bind("Selection", "MinuteStep", 5, new ConfigDescription("Minutes added or removed by one A/D press while the minutes are selected.", new AcceptableValueRange<int>(1, 30)));
 			ShowerWhileSleeping = Config.Bind("General", "ShowerWhileSleeping", true, "If you sleep with Time Travel while standing under a running shower, you get the cleanliness it would give for the whole time you sleep (the game only counts one second at a time, so skipped time gave nothing).");
+
+			RecoverAddictions = Config.Bind("General", "RecoverAddictionsWhileSleeping", true, "Addictions wear off while you sleep (Time Travel or a bed) as fast as they do while you are awake. Cravings still do not build up while sleeping.");
 
 			Harmony harmony = new Harmony("JuanBerta.Obenseuer.TimeTravel");
 			harmony.PatchAll();
@@ -450,6 +453,36 @@ namespace TimeTravelMod
 			TimeTravelPlugin.travelStartTime = Time.unscaledTime;
 			TimeTravelPlugin.ModLogger.LogInfo("Time Travel: sleeping " + currentSleepSetTime + " second(s) (wake-up hour chosen, tiredness bypassed).");
 			return false;
+		}
+	}
+
+	// The game's addiction update returns at once while you sleep, so nothing wears off and no craving builds up.
+	// This puts back only the wearing off; cravings stay as they were.
+	[HarmonyPatch(typeof(PlayerStatsAddictions), "UpdateStats")]
+	internal static class SleepRecoveryPatch
+	{
+		internal static void Postfix(PlayerStatsAddictions __instance, int sec)
+		{
+			if (!TimeTravelPlugin.RecoverAddictions.Value) return;
+			// Sleeping only, not passing out.
+			WaitingController wc = WaitingController.instance;
+			if (wc == null || wc.waitingType != WaitingController.Type.Sleeping) return;
+
+			// The game's rates are per in-game hour (negative numbers) and already follow the difficulty setting.
+			float hours = sec / 3600f;
+			Recover(ref __instance.AlcoholAddiction, ref __instance.AlcoholNeed, __instance.GetAlcoholAddictionChange() * hours);
+			Recover(ref __instance.MushroomAddiction, ref __instance.MushroomNeed, __instance.GetMushroomAddictionChange() * hours);
+			Recover(ref __instance.SmokingAddiction, ref __instance.SmokingNeed, __instance.GetSmokingAddictionChange() * hours);
+			Recover(ref __instance.GamblingAddiction, ref __instance.GamblingNeed, __instance.GetGamblingAddictionChange() * hours);
+		}
+
+		private static void Recover(ref float addiction, ref float need, float change)
+		{
+			if (addiction <= 0f) return;
+			addiction += change;
+			if (addiction > 0f) return;
+			addiction = 0f;
+			need = 0f;   // cured: no craving left, same as the game does when awake
 		}
 	}
 }
