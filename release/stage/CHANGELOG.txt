@@ -1,4 +1,7 @@
-﻿1.4.0
+﻿1.5.1
+- Fixed: sleeping (Time Travel or a bed) could leave you much more tired than before, because the game's hidden sleep debt was added all at once. It is now paid off without lowering your rest. Switch: SleepNeverLowersRest in the config.
+
+1.4.0
 - In the wake-up picker, A / D change the wake-up time and W / S switch between hours and minutes. Hold to scroll. Setting MinuteStep (5).
 
 1.3.0
