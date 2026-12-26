@@ -1,8 +1,10 @@
-﻿=== SHORT DESCRIPTION (summary) ===
+﻿1.5.1
+- Fixed: sleeping (Time Travel or a bed) could leave you much more tired than before, because the game's hidden sleep debt was added all at once. It is now paid off without lowering your rest. Switch: SleepNeverLowersRest in the config.
+=== SHORT DESCRIPTION (summary) ===
 Skip forward in game time like an alarm clock: pick the hour you want to wake up at, with the game's own sleep rules.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-TimeTravel-BepInEx6-v1.5.0.rar : Time Travel 1.5.0 for BepInEx 6. Extract into the Obenseuer folder.
+Obenseuer-TimeTravel-BepInEx6-v1.5.1.zip : Time Travel 1.5.1 for BepInEx 6. Extract into the Obenseuer folder.
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
 1.5.0
@@ -30,6 +32,7 @@ Obenseuer-TimeTravel-BepInEx6-v1.5.0.rar : Time Travel 1.5.0 for BepInEx 6. Extr
 [*][b]Showers work while you sleep[/b]: sleep under a running shower and you get the cleanliness for the whole time.
 [*]Uses the game's own sleep pipeline: sleep events, mental health, time acceleration and the arrest check still apply.
 [*][b]No tiredness needed[/b] by default. Turn RequireTiredness on to keep the game's "too tired / not tired enough" rule.
+[*]Sleeping never lowers your rest: the game's hidden sleep debt is paid off first. Switch: SleepNeverLowersRest.
 [*]Addictions also wear off while you sleep, at the same rate as when awake (cravings do not build up). Switch: RecoverAddictionsWhileSleeping in the config.
 [/list]
 
