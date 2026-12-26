@@ -39,6 +39,7 @@ This mod:
 | `StartTravelKey` | General | `F10` | Open the vanilla sleep-time selection UI to choose the wake-up hour (like the alarm clock). |
 | `CanBeArrested` | General | `true` | Allow the vanilla arrest check during the skip. |
 | `RecoverAddictionsWhileSleeping` | General | `true` | Addictions wear off during sleep (Time Travel or a bed) at the awake rate. Cravings do not build up. |
+| `SleepNeverLowersRest` | General | `true` | The game adds hidden "sleep debt" to your tiredness when you sleep, which can leave you exhausted after a short sleep. With this on, sleep pays it off without lowering your rest (Time Travel and beds). |
 | `RequireTiredness` | General | `false` | If true, only skip time when the player is tired enough to sleep. |
 
 Config file: `BepInEx/config/JuanBerta.Obenseuer.TimeTravel.cfg`

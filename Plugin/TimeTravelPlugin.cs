@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.5.0")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.5.1")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
@@ -35,6 +35,7 @@ namespace TimeTravelMod
 		internal static bool EditMinutes;
 		internal static ConfigEntry<int> MinuteStep;
 		internal static ConfigEntry<bool> RecoverAddictions;
+		internal static ConfigEntry<bool> SleepNeverTires;
 		private static float holdNext;
 		private static int holdDir;
 
@@ -51,6 +52,8 @@ namespace TimeTravelMod
 			ShowerWhileSleeping = Config.Bind("General", "ShowerWhileSleeping", true, "If you sleep with Time Travel while standing under a running shower, you get the cleanliness it would give for the whole time you sleep (the game only counts one second at a time, so skipped time gave nothing).");
 
 			RecoverAddictions = Config.Bind("General", "RecoverAddictionsWhileSleeping", true, "Addictions wear off while you sleep (Time Travel or a bed) as fast as they do while you are awake. Cravings still do not build up while sleeping.");
+
+			SleepNeverTires = Config.Bind("General", "SleepNeverLowersRest", true, "The game keeps a hidden sleep debt (from coffee, energy items and staying up past zero tiredness) and adds it to your tiredness in big steps when you sleep, so even a short sleep could leave you exhausted. With this on, sleeping pays the debt off without ever lowering your rest: it just stays level until the debt is gone. Applies to Time Travel and beds.");
 
 			Harmony harmony = new Harmony("JuanBerta.Obenseuer.TimeTravel");
 			harmony.PatchAll();
@@ -483,6 +486,31 @@ namespace TimeTravelMod
 			if (addiction > 0f) return;
 			addiction = 0f;
 			need = 0f;   // cured: no craving left, same as the game does when awake
+		}
+	}
+
+	// The game's sleep branch adds up to 5 tiredness per in-game minute while any sleep debt is left, even if the debt
+	// is tiny (it adds the whole step, not what is owed). Ten minutes of sleep restore under 2, so a short sleep could
+	// cost 50. Here the game sees no debt during a sleeping tick, and afterwards we charge at most what that tick
+	// restored: rest never goes down, and the debt is still paid before you start to recover.
+	[HarmonyPatch(typeof(PlayerStatsTiredness), "UpdateStats")]
+	internal static class SleepDebtPatch
+	{
+		internal static void Prefix(PlayerStatsTiredness __instance, out float __state)
+		{
+			__state = 0f;
+			if (!TimeTravelPlugin.SleepNeverTires.Value) return;
+			if (WaitingController.instance == null || !WaitingController.instance.IsSleeping || __instance.sleepdebt <= 0f) return;
+			__state = __instance.sleepdebt;
+			__instance.sleepdebt = 0f;
+		}
+
+		internal static void Postfix(PlayerStatsTiredness __instance, float __state)
+		{
+			if (__state <= 0f) return;
+			float paid = Mathf.Min(__state, __instance.RestRate / 60f);
+			__instance.currentStatus += paid;
+			__instance.sleepdebt += __state - paid;   // += keeps any debt added during this tick
 		}
 	}
 }
