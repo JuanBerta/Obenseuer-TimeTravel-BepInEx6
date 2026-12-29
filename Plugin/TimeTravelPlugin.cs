@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.6.0")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.6.1")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
@@ -109,10 +109,14 @@ namespace TimeTravelMod
 		private static void PickerKeys()
 		{
 			WaitingUI ui = WaitingUI.instance;
-			if (!UiSleepArmed || ui == null || !ui.waitingUIisVisible) { holdDir = 0; return; }
+			if (!UiSleepArmed || ui == null || !ui.waitingUIisVisible)
+			{
+				UiSleepArmed = false; CraftNote = ""; holdDir = 0;
+				return;
+			}
 			if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow))
 			{
-				EditMinutes = !EditMinutes; Refresh(ui);
+				EditMinutes = !EditMinutes; CraftNote = ""; Refresh(ui);
 			}
 			if (Input.GetKeyDown(KeyCode.C)) UntilCraftsDone(ui);
 			int dir = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) ? 1 : (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) ? -1 : 0;
@@ -252,6 +256,8 @@ namespace TimeTravelMod
 			// writes quality / canBeArrested / sleepingEvents / usePassoutEvents /
 			// crimeArrest / hasAlarmClock, so the later StartSleep reuses them.
 			UiSleepArmed = !RequireTiredness.Value;
+			// reset before the picker draws its label, or the last opening's text shows again
+			EditMinutes = false; holdDir = 0; CraftNote = "";
 			wc.ShowTimeSetUI(0f, CanBeArrested.Value, null, false, 0.1f, null, true);
 
 			WaitingUI ui = WaitingUI.instance;
@@ -263,7 +269,6 @@ namespace TimeTravelMod
 				// Default: wake up 8 hours from now (fine-tune with the slider).
 				ui.ChangeSleepTimeAndSlider(8f * 3600f);
 			}
-			EditMinutes = false; holdDir = 0; CraftNote = "";
 			Logger.LogInfo("Time Travel: sleep-time selection opened.");
 		}
 	}
@@ -433,8 +438,10 @@ namespace TimeTravelMod
 				// show which part A/D changes
 				string hh = hour.ToString("00"), mm = minute.ToString("00");
 				if (TimeTravelPlugin.EditMinutes) mm = "<u><color=#ffd24d>" + mm + "</color></u>"; else hh = "<u><color=#ffd24d>" + hh + "</color></u>";
-				text += hh + ":" + mm + "\n<size=60%>A/D: change " + (TimeTravelPlugin.EditMinutes ? "minutes" : "hours") + " · W/S: " + (TimeTravelPlugin.EditMinutes ? "hours" : "minutes") + " · C: until crafts finish" +
-					(TimeTravelPlugin.CraftNote.Length > 0 ? "\n" + TimeTravelPlugin.CraftNote : "") + "</size>";
+				// one line under the time (two would cover the slider): what C found, otherwise the keys
+				string line = TimeTravelPlugin.CraftNote.Length > 0 ? TimeTravelPlugin.CraftNote
+					: "A/D: " + (TimeTravelPlugin.EditMinutes ? "minutes" : "hours") + " · W/S: " + (TimeTravelPlugin.EditMinutes ? "hours" : "minutes") + " · C: crafts";
+				text += hh + ":" + mm + "\n<size=60%>" + line + "</size>";
 			}
 			else text += hour.ToString("00") + ":" + minute.ToString("00");
 			object label = Traverse.Create(__instance).Field("sleptTimeText").GetValue();
