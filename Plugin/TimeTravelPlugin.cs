@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace TimeTravelMod
 {
-	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.5.1")]
+	[BepInPlugin("JuanBerta.Obenseuer.TimeTravel", "Time Travel", "1.6.0")]
 	public class TimeTravelPlugin : BaseUnityPlugin
 	{
 		internal static ConfigEntry<KeyboardShortcut> StartTravelKey;
@@ -36,6 +36,9 @@ namespace TimeTravelMod
 		internal static ConfigEntry<int> MinuteStep;
 		internal static ConfigEntry<bool> RecoverAddictions;
 		internal static ConfigEntry<bool> SleepNeverTires;
+		internal static ConfigEntry<int> CraftRadius;
+		// Line under the wake-up time after pressing C (what was found, or why nothing was).
+		internal static string CraftNote = "";
 		private static float holdNext;
 		private static int holdDir;
 
@@ -49,6 +52,7 @@ namespace TimeTravelMod
 			RequireTiredness = Config.Bind("General", "RequireTiredness", false, "If true, time travel only works when the player is tired enough to sleep (vanilla restriction).");
 
 			MinuteStep = Config.Bind("Selection", "MinuteStep", 5, new ConfigDescription("Minutes added or removed by one A/D press while the minutes are selected.", new AcceptableValueRange<int>(1, 30)));
+			CraftRadius = Config.Bind("Selection", "CraftRadius", 25, new ConfigDescription("With C in the wake-up picker, only crafting stations this close to you (in metres) are counted.", new AcceptableValueRange<int>(3, 200)));
 			ShowerWhileSleeping = Config.Bind("General", "ShowerWhileSleeping", true, "If you sleep with Time Travel while standing under a running shower, you get the cleanliness it would give for the whole time you sleep (the game only counts one second at a time, so skipped time gave nothing).");
 
 			RecoverAddictions = Config.Bind("General", "RecoverAddictionsWhileSleeping", true, "Addictions wear off while you sleep (Time Travel or a bed) as fast as they do while you are awake. Cravings still do not build up while sleeping.");
@@ -110,6 +114,7 @@ namespace TimeTravelMod
 			{
 				EditMinutes = !EditMinutes; Refresh(ui);
 			}
+			if (Input.GetKeyDown(KeyCode.C)) UntilCraftsDone(ui);
 			int dir = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) ? 1 : (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) ? -1 : 0;
 			if (dir == 0) { holdDir = 0; return; }
 			float now = Time.unscaledTime;
@@ -123,6 +128,7 @@ namespace TimeTravelMod
 			{
 				var slider = Traverse.Create(ui).Field("setAlarmSlider").GetValue<UnityEngine.UI.Slider>();
 				if (slider == null) return;
+				CraftNote = ""; // the time is being changed by hand
 				float dur = slider.value + dir * (EditMinutes ? MinuteStep.Value * 60f : 3600f);
 				// wrap around the day: the picker always means "the next time the clock shows this"
 				while (dur < 600f) dur += 86400f;
@@ -131,6 +137,48 @@ namespace TimeTravelMod
 				ui.ChangeSleepTimeAndSlider(dur);
 			}
 			catch (Exception e) { ModLogger.LogWarning("Time Travel: picker step failed: " + e.Message); }
+		}
+
+		/// <summary>
+		/// C in the picker: wake up when the crafts running near the player are done. Only stations that work
+		/// on their own count: the ones that need the player (RequirePlayer) pause when you leave them, so
+		/// sleeping would not move them. Farming and animals are not crafting stations, so they never count.
+		/// </summary>
+		private static void UntilCraftsDone(WaitingUI ui)
+		{
+			try
+			{
+				GameObject player = GameObject.FindWithTag("Player");
+				if (player == null) return;
+				int stations = 0, longest = 0;
+				foreach (manufacturing station in UnityEngine.Object.FindObjectsByType<manufacturing>(FindObjectsSortMode.None))
+				{
+					if (station.RequirePlayer || Vector3.Distance(station.transform.position, player.transform.position) > CraftRadius.Value) continue;
+					var crafts = Traverse.Create(station).Field("craftsInProgresses").GetValue<System.Collections.Generic.List<CraftInProgress>>();
+					if (crafts == null) continue;
+					bool counted = false;
+					foreach (CraftInProgress craft in crafts)
+					{
+						// a stopped timer (no power or fuel) would never finish
+						if (craft == null || craft.timer == null || craft.timer.stopped || craft.timer.remainingInSeconds <= 0) continue;
+						counted = true;
+						longest = Math.Max(longest, craft.timer.remainingInSeconds);
+					}
+					if (counted) stations++;
+				}
+
+				if (stations == 0) CraftNote = "No crafts running nearby";
+				else
+				{
+					// one extra minute so the last craft is really done; the slider goes from 10 minutes to 24 hours
+					float duration = Mathf.Clamp(longest + 60f, 600f, 86400f);
+					CraftNote = longest + 60 > 86400 ? "Crafts need more than a day" : "Crafts done: " + stations + (stations == 1 ? " station" : " stations");
+					ui.ChangeSleepTimeAndSlider(duration);
+				}
+				Refresh(ui);
+				ModLogger.LogInfo("Time Travel: until crafts finish: " + stations + " station(s), " + longest + " second(s) left.");
+			}
+			catch (Exception e) { ModLogger.LogWarning("Time Travel: could not read the crafting stations: " + e.Message); }
 		}
 
 		private static void Refresh(WaitingUI ui)
@@ -215,7 +263,7 @@ namespace TimeTravelMod
 				// Default: wake up 8 hours from now (fine-tune with the slider).
 				ui.ChangeSleepTimeAndSlider(8f * 3600f);
 			}
-			EditMinutes = false; holdDir = 0;
+			EditMinutes = false; holdDir = 0; CraftNote = "";
 			Logger.LogInfo("Time Travel: sleep-time selection opened.");
 		}
 	}
@@ -385,7 +433,8 @@ namespace TimeTravelMod
 				// show which part A/D changes
 				string hh = hour.ToString("00"), mm = minute.ToString("00");
 				if (TimeTravelPlugin.EditMinutes) mm = "<u><color=#ffd24d>" + mm + "</color></u>"; else hh = "<u><color=#ffd24d>" + hh + "</color></u>";
-				text += hh + ":" + mm + "\n<size=60%>A/D: change " + (TimeTravelPlugin.EditMinutes ? "minutes" : "hours") + " · W/S: " + (TimeTravelPlugin.EditMinutes ? "hours" : "minutes") + "</size>";
+				text += hh + ":" + mm + "\n<size=60%>A/D: change " + (TimeTravelPlugin.EditMinutes ? "minutes" : "hours") + " · W/S: " + (TimeTravelPlugin.EditMinutes ? "hours" : "minutes") + " · C: until crafts finish" +
+					(TimeTravelPlugin.CraftNote.Length > 0 ? "\n" + TimeTravelPlugin.CraftNote : "") + "</size>";
 			}
 			else text += hour.ToString("00") + ":" + minute.ToString("00");
 			object label = Traverse.Create(__instance).Field("sleptTimeText").GetValue();
