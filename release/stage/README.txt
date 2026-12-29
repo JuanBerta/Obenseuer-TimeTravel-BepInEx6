@@ -50,3 +50,8 @@ Config file: `BepInEx/config/JuanBerta.Obenseuer.TimeTravel.cfg`
 ```
 
 Output: `bin\Release\Obenseuer-TimeTravel.dll`
+
+UNTIL CRAFTS FINISH (1.6.1)
+New: in the wake-up picker (F10), press C to set the wake-up time to when the crafts running near you finish.
+It counts stations that work on their own; stations that need you, farming and animals are not counted.
+New setting CraftRadius (25 m): how close a station must be to count.

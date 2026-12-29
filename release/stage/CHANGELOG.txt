@@ -1,4 +1,9 @@
-﻿1.5.1
+﻿1.6.1
+- New: in the wake-up picker (F10), press C to set the wake-up time to when the crafts running near you finish.
+- It counts stations that work on their own; stations that need you, farming and animals are not counted.
+- New setting CraftRadius (25 m): how close a station must be to count.
+
+1.5.1
 - Fixed: sleeping (Time Travel or a bed) could leave you much more tired than before, because the game's hidden sleep debt was added all at once. It is now paid off without lowering your rest. Switch: SleepNeverLowersRest in the config.
 
 1.4.0
